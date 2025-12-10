@@ -2,23 +2,94 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Carrito</title>
+  <title>Carrito de Compras - Tienda Online</title>
   <link rel="stylesheet" href="style2.css">
   <!-- Agregar este script para lazy loading -->
   <script src="/js/lazy-loading.js" defer></script>
+  <!-- Script para accesibilidad -->
+  <script src="/js/accessibility.js" defer></script>
 </head>
 <body>
-  <h1 style="text-align:center;">Catálogo de Productos</h1>
-  <div id="productos" class="productos"></div>
+  <!-- Skip link para navegación por teclado -->
+  <a href="#main-content" class="skip-link" tabindex="1">Saltar al contenido principal</a>
+  
+  <header role="banner">
+    <h1 style="text-align:center;" id="main-title">Catálogo de Productos</h1>
+  </header>
+
+  <main id="main-content" role="main" aria-labelledby="main-title">
+    <div id="productos" class="productos" role="region" aria-label="Lista de productos"></div>
+  </main>
 
   <!-- Carrito flotante -->
-  <div id="carrito" class="carrito-flotante">
-    <h3>🛒 Carrito</h3>
-    <ul id="listaCarrito"></ul>
-    <p id="total">Total: $0</p>
-    <button id="finalizar">Finalizar Compra</button>
-    <button id="vaciar">Vaciar Carrito</button>
-    <button id="logout">Cerrar sesión</button>
+  <aside id="carrito" class="carrito-flotante" role="complementary" aria-label="Carrito de compras">
+    <div class="carrito-header">
+      <h3 id="carrito-title">🛒 Carrito</h3>
+      <button id="toggle-carrito" 
+              aria-label="Minimizar carrito" 
+              aria-expanded="false"
+              aria-controls="carrito-content"
+              class="carrito-toggle"
+              title="Minimizar/expandir carrito">
+        −
+      </button>
+    </div>
+    
+    <div id="carrito-content" class="carrito-content">
+      <div id="carrito-info" role="status" aria-live="polite" aria-atomic="true">
+        <ul id="listaCarrito" role="list" aria-labelledby="carrito-title"></ul>
+        <p id="total" role="status" aria-live="polite">Total: $0</p>
+      </div>
+      
+      <div class="carrito-actions" role="toolbar" aria-label="Acciones del carrito">
+        <button id="finalizar" 
+                role="button"
+                aria-label="Finalizar compra"
+                data-keyboard-shortcut="f">
+          Finalizar Compra
+        </button>
+        <button id="vaciar" 
+                role="button"
+                aria-label="Vaciar carrito (eliminar todos los productos)"
+                data-keyboard-shortcut="v">
+          Vaciar Carrito
+        </button>
+        <button id="logout" 
+                role="button"
+                aria-label="Cerrar sesión"
+                data-keyboard-shortcut="l">
+          Cerrar sesión
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Controles de accesibilidad -->
+  <div class="accessibility-controls" role="toolbar" aria-label="Controles de accesibilidad">
+    <button id="toggle-contrast" 
+            class="accessibility-btn"
+            aria-label="Alternar modo alto contraste (Actualmente desactivado)"
+            title="Alto contraste (Alt+C)">
+      <span class="contrast-icon" aria-hidden="true">◑</span>
+    </button>
+    <button id="increase-font" 
+            class="accessibility-btn"
+            aria-label="Aumentar tamaño de fuente"
+            title="Aumentar fuente (Alt++)">
+      <span aria-hidden="true">A+</span>
+    </button>
+    <button id="decrease-font" 
+            class="accessibility-btn"
+            aria-label="Disminuir tamaño de fuente"
+            title="Disminuir fuente (Alt+-)">
+      <span aria-hidden="true">A-</span>
+    </button>
+    <button id="reset-font" 
+            class="accessibility-btn"
+            aria-label="Restablecer tamaño de fuente"
+            title="Fuente normal (Alt+0)">
+      <span aria-hidden="true">A⌀</span>
+    </button>
   </div>
 
   <script>
@@ -93,9 +164,26 @@
     }
   }
 
-  // --- Cargar productos y carrito ---
+  // Función para anunciar cambios a lectores de pantalla
+  function announceToScreenReader(message, priority = "polite") {
+    if (window.accessibilityModule && window.accessibilityModule.announce) {
+      window.accessibilityModule.announce(message, priority);
+    } else {
+      // Fallback simple
+      const ariaLive = document.createElement('div');
+      ariaLive.setAttribute('aria-live', priority);
+      ariaLive.setAttribute('aria-atomic', 'true');
+      ariaLive.style.cssText = 'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;';
+      ariaLive.textContent = message;
+      document.body.appendChild(ariaLive);
+      setTimeout(() => document.body.removeChild(ariaLive), 1000);
+    }
+  }
+
+  /*// --- Cargar productos y carrito ---
   async function cargarProductos() {
     try {
+      showSkeletonLoader();
       const res = await fetch("/api/products", {
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -108,22 +196,66 @@
       }
 
       const productos = await res.json();
+      hideSkeletonLoader();
       mostrarProductos(productos);
       await cargarCarrito();
       
     } catch (err) {
       console.error(err);
+      hideSkeletonLoader();
       alert("Error al cargar productos");
     }
   }
+*/
+// --- Cargar productos y carrito ---
+async function cargarProductos() {
+  try {
+    showSkeletonLoader();
+    
+    // Usar paginación desde la primera carga
+    const res = await fetch(`/api/products?page=1&limit=${productsPerPage}`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
 
+    if (!res.ok) {
+      alert("No autorizado. Inicia sesión de nuevo.");
+      localStorage.removeItem("token");
+      window.location.href = "/index.html";
+      return;
+    }
+
+    const data = await res.json();
+    hideSkeletonLoader();
+    
+    // Extraer productos y datos de paginación
+    const productos = data.products;
+    hasMore = data.pagination.hasMore;
+    
+    mostrarProductos(productos);
+    await cargarCarrito();
+    
+    // Configurar infinite scroll después de cargar
+    setTimeout(() => {
+      setupInfiniteScroll();
+    }, 500);
+    
+  } catch (err) {
+    console.error(err);
+    hideSkeletonLoader();
+    alert("Error al cargar productos");
+  }
+}
   function mostrarProductos(productos) {
     const cont = document.getElementById("productos");
     cont.innerHTML = "";
 
-    productos.forEach(p => {
+    productos.forEach((p, index) => {
       const card = document.createElement("div");
       card.className = "card";
+      card.setAttribute("role", "article");
+      card.setAttribute("aria-labelledby", `product-title-${p.id}`);
+      card.setAttribute("tabindex", "0");
+      
       card.innerHTML = `
         <img class="lazy" 
              data-src="${p.image}" 
@@ -131,14 +263,35 @@
              width="150" 
              height="150"
              alt="${p.name}"
-             data-fallback="${PLACEHOLDER_IMAGE}">
-        <h4>${p.name}</h4>
-        <p>$${p.price}</p>
+             data-fallback="${PLACEHOLDER_IMAGE}"
+             loading="lazy">
+        <h4 id="product-title-${p.id}" class="product-title">${p.name}</h4>
+        <p class="price" aria-label="Precio: $${p.price}">$${p.price}</p>
       `;
       
       const btn = document.createElement("button");
-      btn.textContent = "Agregar";
-      btn.addEventListener("click", () => agregarCarrito(p.id, p.name, p.price, p.image));
+      btn.textContent = "Agregar al carrito";
+      btn.setAttribute("role", "button");
+      btn.setAttribute("aria-label", `Agregar ${p.name} al carrito por $${p.price}`);
+      btn.setAttribute("data-product-id", p.id);
+      btn.setAttribute("tabindex", "0");
+      btn.classList.add("product-add-btn");
+      
+      // Click normal
+      btn.addEventListener("click", () => {
+        agregarCarrito(p.id, p.name, p.price, p.image);
+        announceToScreenReader(`${p.name} agregado al carrito`);
+      });
+      
+      // Manejar con Enter/Space
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          agregarCarrito(p.id, p.name, p.price, p.image);
+          announceToScreenReader(`${p.name} agregado al carrito`);
+        }
+      });
+      
       card.appendChild(btn);
       cont.appendChild(card);
     });
@@ -147,14 +300,6 @@
     setTimeout(() => {
       if (window.lazyLoadModule && window.lazyLoadModule.observeNewImages) {
         window.lazyLoadModule.observeNewImages(cont);
-      } else {
-        // Fallback si el módulo no está cargado
-        document.querySelectorAll('#productos img.lazy').forEach(img => {
-          if (img.dataset.src) {
-            img.src = img.dataset.src;
-            img.classList.remove('lazy');
-          }
-        });
       }
     }, 100);
   }
@@ -216,6 +361,7 @@
         const data = await res.json();
         carrito = data.carrito;
         actualizarCarrito();
+        announceToScreenReader(`Cantidad actualizada`);
       }
     } catch (err) {
       console.error(err);
@@ -234,6 +380,7 @@
         carrito = data.carrito;
         actualizarCarrito();
         showNotification();
+        announceToScreenReader("Producto eliminado del carrito");
       }
     } catch (err) {
       console.error(err);
@@ -250,6 +397,7 @@
       if (res.ok) {
         carrito = [];
         actualizarCarrito();
+        announceToScreenReader("Carrito vaciado");
       }
     } catch (err) {
       console.error(err);
@@ -262,61 +410,1133 @@
     lista.innerHTML = "";
     total = 0;
 
-    carrito.forEach(item => {
+    if (carrito.length === 0) {
+      const emptyMsg = document.createElement("li");
+      emptyMsg.textContent = "El carrito está vacío";
+      emptyMsg.setAttribute("role", "status");
+      emptyMsg.setAttribute("aria-live", "polite");
+      emptyMsg.classList.add("carrito-empty");
+      lista.appendChild(emptyMsg);
+      document.getElementById("total").textContent = `Total: $${total.toFixed(2)}`;
+      announceToScreenReader("Carrito vacío");
+      return;
+    }
+
+    carrito.forEach((item, index) => {
       total += item.price * item.cantidad;
 
       const li = document.createElement("li");
       li.className = "carrito-item";
+      li.setAttribute("role", "listitem");
+      li.setAttribute("aria-label", `${item.name}, cantidad: ${item.cantidad}, precio unitario: $${item.price}`);
+      li.setAttribute("tabindex", "0");
+      
       li.innerHTML = `
-        <img src="${item.image}" class="carrito-img" alt="${item.name}">
+        <img src="${item.image}" 
+             class="carrito-img" 
+             alt="${item.name}"
+             loading="lazy">
         <div class="carrito-info">
           <div class="carrito-header">
-            <strong>${item.name}</strong>
-            <button class="btn-eliminar">x</button>
+            <strong id="carrito-item-${item.id}" class="carrito-item-name">${item.name}</strong>
+            <button class="btn-eliminar"
+                    aria-label="Eliminar ${item.name} del carrito"
+                    title="Eliminar producto (E)">
+              ×
+            </button>
           </div>
-          <p class="carrito-precio">
+          <p class="carrito-precio" aria-hidden="true">
             $${item.price.toFixed(2)} × ${item.cantidad} = 
             <strong>$${(item.price * item.cantidad).toFixed(2)}</strong>
           </p>
-          <div class="carrito-controles">
-            <button class="btn-menos">−</button>
-            <span>${item.cantidad}</span>
-            <button class="btn-mas">+</button>
+          <div class="carrito-controles" role="group" aria-label="Controles de cantidad para ${item.name}">
+            <button class="btn-menos"
+                    aria-label="Reducir cantidad de ${item.name}"
+                    title="Reducir cantidad (-)">
+              −
+            </button>
+            <span class="cantidad-display" 
+                  aria-live="polite"
+                  aria-label="Cantidad actual: ${item.cantidad}">
+              ${item.cantidad}
+            </span>
+            <button class="btn-mas"
+                    aria-label="Aumentar cantidad de ${item.name}"
+                    title="Aumentar cantidad (+)">
+              +
+            </button>
           </div>
         </div>
       `;
 
-      li.querySelector(".btn-eliminar").addEventListener("click", () => eliminarDelCarrito(item.id));
-      li.querySelector(".btn-menos").addEventListener("click", () => cambiarCantidad(item.id, item.cantidad - 1));
-      li.querySelector(".btn-mas").addEventListener("click", () => cambiarCantidad(item.id, item.cantidad + 1));
+      // Eventos accesibles
+      const eliminarBtn = li.querySelector(".btn-eliminar");
+      const menosBtn = li.querySelector(".btn-menos");
+      const masBtn = li.querySelector(".btn-mas");
+      
+      eliminarBtn.addEventListener("click", () => eliminarDelCarrito(item.id));
+      menosBtn.addEventListener("click", () => {
+        if (item.cantidad > 1) {
+          cambiarCantidad(item.id, item.cantidad - 1);
+        } else {
+          eliminarDelCarrito(item.id);
+        }
+      });
+      masBtn.addEventListener("click", () => cambiarCantidad(item.id, item.cantidad + 1));
+
+      // Navegación por teclado para controles
+      [eliminarBtn, menosBtn, masBtn].forEach(control => {
+        control.setAttribute("tabindex", "0");
+        control.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            control.click();
+          }
+        });
+      });
 
       lista.appendChild(li);
     });
 
-    document.getElementById("total").textContent = `Total: $${total.toFixed(2)}`;
+    // Actualizar total con ARIA live
+    const totalElement = document.getElementById("total");
+    totalElement.textContent = `Total: $${total.toFixed(2)}`;
+    totalElement.setAttribute("aria-label", `Total de la compra: $${total.toFixed(2)}`);
+    
+    // Anunciar actualización para lectores de pantalla
+    announceToScreenReader(`Carrito actualizado. Total: $${total.toFixed(2)}`);
   }
+// --- INFINITE SCROLL ---
+let currentPage = 1;
+let isLoading = false;
+let hasMore = true;
+const productsPerPage = 6;
 
+function setupInfiniteScroll() {
+  // Remover trigger anterior si existe
+  const oldTrigger = document.getElementById('scroll-trigger');
+  if (oldTrigger && oldTrigger.parentNode) {
+    oldTrigger.parentNode.removeChild(oldTrigger);
+  }
+  
+  // Crear nuevo elemento trigger
+  const trigger = document.createElement('div');
+  trigger.id = 'scroll-trigger';
+  trigger.style.height = '50px';
+  trigger.style.width = '100%';
+  trigger.style.position = 'relative';
+  
+  // Agregar al final de la lista
+  document.getElementById('productos').appendChild(trigger);
+  
+  // Configurar Intersection Observer
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && !isLoading && hasMore) {
+        console.log('Trigger visible, cargando más productos...');
+        loadMoreProducts();
+      }
+    });
+  }, {
+    rootMargin: '100px',
+    threshold: 0.1
+  });
+  
+  observer.observe(trigger);
+  
+  console.log('Infinite scroll configurado. hasMore:', hasMore);
+}
+function showEndOfListMessage() {
+  const endMessage = document.createElement('div');
+  endMessage.className = 'end-of-list';
+  endMessage.innerHTML = `
+    <p>🎉 ¡Has visto todos los productos!</p>
+    <p><small>Vuelve a recargar para ver nuevos productos.</small></p>
+  `;
+  document.getElementById('productos').appendChild(endMessage);
+}
+async function loadMoreProducts() {
+  if (isLoading || !hasMore) return;
+  
+  isLoading = true;
+  currentPage++;
+  
+  try {
+    // Mostrar loading indicator
+    const loadingIndicator = document.createElement('div');
+    loadingIndicator.className = 'loading-indicator';
+    loadingIndicator.innerHTML = `
+      <div class="loading-spinner-small"></div>
+      <p>Cargando más productos...</p>
+    `;
+    document.getElementById('productos').appendChild(loadingIndicator);
+    
+    const res = await fetch(`/api/products?page=${currentPage}&limit=${productsPerPage}`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    
+    if (!res.ok) throw new Error('Error al cargar más productos');
+    
+    const data = await res.json();
+    hasMore = data.pagination.hasMore;
+    
+    // Remover loading indicator
+    if (loadingIndicator.parentNode) {
+      loadingIndicator.parentNode.removeChild(loadingIndicator);
+    }
+    
+    // Agregar nuevos productos usando la misma función
+    agregarProductosAlDOM(data.products);
+    
+    // Si no hay más productos, mostrar mensaje
+    if (!hasMore) {
+      showEndOfListMessage();
+    }
+    
+  } catch (err) {
+    console.error('Error en infinite scroll:', err);
+    hasMore = false;
+    
+    // Mostrar mensaje de error
+    const errorMsg = document.createElement('div');
+    errorMsg.className = 'end-of-list';
+    errorMsg.textContent = 'Error al cargar más productos';
+    errorMsg.style.color = '#d9534f';
+    document.getElementById('productos').appendChild(errorMsg);
+  } finally {
+    isLoading = false;
+  }
+}
+
+// Función para agregar productos al DOM (para infinite scroll)
+function agregarProductosAlDOM(productos) {
+  const cont = document.getElementById("productos");
+  
+  // Remover el trigger temporalmente
+  const trigger = document.getElementById('scroll-trigger');
+  if (trigger && trigger.parentNode === cont) {
+    cont.removeChild(trigger);
+  }
+  
+  productos.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("role", "article");
+    card.setAttribute("aria-labelledby", `product-title-${p.id}`);
+    card.setAttribute("tabindex", "0");
+    
+    card.innerHTML = `
+      <img class="lazy" 
+           data-src="${p.image}" 
+           src="${PLACEHOLDER_IMAGE}" 
+           width="150" 
+           height="150"
+           alt="${p.name}"
+           data-fallback="${PLACEHOLDER_IMAGE}"
+           loading="lazy">
+      <h4 id="product-title-${p.id}" class="product-title">${p.name}</h4>
+      <p class="price" aria-label="Precio: $${p.price}">$${p.price}</p>
+    `;
+    
+    const btn = document.createElement("button");
+    btn.textContent = "Agregar al carrito";
+    btn.setAttribute("role", "button");
+    btn.setAttribute("aria-label", `Agregar ${p.name} al carrito por $${p.price}`);
+    btn.setAttribute("data-product-id", p.id);
+    btn.setAttribute("tabindex", "0");
+    btn.classList.add("product-add-btn");
+    
+    btn.addEventListener("click", () => {
+      agregarCarrito(p.id, p.name, p.price, p.image);
+      announceToScreenReader(`${p.name} agregado al carrito`);
+    });
+    
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        agregarCarrito(p.id, p.name, p.price, p.image);
+        announceToScreenReader(`${p.name} agregado al carrito`);
+      }
+    });
+    
+    card.appendChild(btn);
+    cont.appendChild(card);
+  });
+  
+  // Volver a agregar el trigger al final
+  if (trigger) {
+    cont.appendChild(trigger);
+  }
+  
+  // Observar nuevas imágenes
+  setTimeout(() => {
+    if (window.lazyLoadModule && window.lazyLoadModule.observeNewImages) {
+      window.lazyLoadModule.observeNewImages(cont);
+    }
+  }, 100);
+  
+  console.log(`Agregados ${productos.length} productos más`);
+}
+
+// Función para mostrar mensaje de fin de lista
+function showEndOfListMessage() {
+  const endMessage = document.createElement('div');
+  endMessage.className = 'end-of-list';
+  endMessage.innerHTML = `
+    <p>🎉 ¡Has visto todos los productos!</p>
+    <p><small>Vuelve a recargar para ver nuevos productos.</small></p>
+  `;
+  document.getElementById('productos').appendChild(endMessage);
+}
+function mostrarProductos(productos) {
+  const cont = document.getElementById("productos");
+  cont.innerHTML = "";
+
+  productos.forEach((p, index) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("role", "article");
+    card.setAttribute("aria-labelledby", `product-title-${p.id}`);
+    card.setAttribute("tabindex", "0");
+    
+    card.innerHTML = `
+      <img class="lazy" 
+           data-src="${p.image}" 
+           src="${PLACEHOLDER_IMAGE}" 
+           width="150" 
+           height="150"
+           alt="${p.name}"
+           data-fallback="${PLACEHOLDER_IMAGE}"
+           loading="lazy">
+      <h4 id="product-title-${p.id}" class="product-title">${p.name}</h4>
+      <p class="price" aria-label="Precio: $${p.price}">$${p.price}</p>
+    `;
+    
+    const btn = document.createElement("button");
+    btn.textContent = "Agregar al carrito";
+    btn.setAttribute("role", "button");
+    btn.setAttribute("aria-label", `Agregar ${p.name} al carrito por $${p.price}`);
+    btn.setAttribute("data-product-id", p.id);
+    btn.setAttribute("tabindex", "0");
+    btn.classList.add("product-add-btn");
+    
+    btn.addEventListener("click", () => {
+      agregarCarrito(p.id, p.name, p.price, p.image);
+      announceToScreenReader(`${p.name} agregado al carrito`);
+    });
+    
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        agregarCarrito(p.id, p.name, p.price, p.image);
+        announceToScreenReader(`${p.name} agregado al carrito`);
+      }
+    });
+    
+    card.appendChild(btn);
+    cont.appendChild(card);
+  });
+
+  // Observar nuevas imágenes
+  setTimeout(() => {
+    if (window.lazyLoadModule && window.lazyLoadModule.observeNewImages) {
+      window.lazyLoadModule.observeNewImages(cont);
+    }
+  }, 100);
+  
+  console.log(`Mostrados ${productos.length} productos`);
+}
+ // --- PULL TO REFRESH ---
+function setupPullToRefresh() {
+  let touchStartY = 0;
+  let touchCurrentY = 0;
+  let isPulling = false;
+  let pullDistance = 0;
+  
+  const pullIndicator = document.createElement('div');
+  pullIndicator.id = 'pull-refresh-indicator';
+  pullIndicator.style.cssText = `
+    position: fixed;
+    top: -60px;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: #310162;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: top 0.3s;
+    z-index: 9998;
+    font-weight: bold;
+  `;
+  pullIndicator.innerHTML = `
+    <div class="pull-icon">↓</div>
+    <span>Suelta para actualizar</span>
+  `;
+  document.body.appendChild(pullIndicator);
+  
+  // Touch events
+  document.addEventListener('touchstart', (e) => {
+    if (window.scrollY === 0) {
+      touchStartY = e.touches[0].clientY;
+      isPulling = true;
+    }
+  });
+  
+  document.addEventListener('touchmove', (e) => {
+    if (!isPulling) return;
+    
+    touchCurrentY = e.touches[0].clientY;
+    pullDistance = touchCurrentY - touchStartY;
+    
+    if (pullDistance > 0 && window.scrollY === 0) {
+      e.preventDefault();
+      
+      // Actualizar indicador
+      const indicator = document.getElementById('pull-refresh-indicator');
+      const icon = indicator.querySelector('.pull-icon');
+      
+      if (pullDistance < 100) {
+        indicator.style.top = `${pullDistance - 60}px`;
+        icon.style.transform = `rotate(0deg)`;
+        icon.textContent = '↓';
+      } else {
+        indicator.style.top = '0px';
+        icon.style.transform = `rotate(180deg)`;
+        icon.textContent = '↑';
+      }
+    }
+  });
+  
+  document.addEventListener('touchend', async (e) => {
+    if (!isPulling) return;
+    
+    const indicator = document.getElementById('pull-refresh-indicator');
+    
+    if (pullDistance > 100) {
+      // Disparar refresh
+      indicator.innerHTML = `
+        <div class="loading-spinner-small" style="border-top-color: white;"></div>
+        <span>Actualizando...</span>
+      `;
+      
+      // Recargar productos
+      await refreshProducts();
+      
+      // Ocultar indicador
+      setTimeout(() => {
+        indicator.style.top = '-60px';
+        setTimeout(() => {
+          indicator.innerHTML = `
+            <div class="pull-icon">↓</div>
+            <span>Suelta para actualizar</span>
+          `;
+        }, 300);
+      }, 500);
+    } else {
+      // Ocultar indicador sin refresh
+      indicator.style.top = '-60px';
+    }
+    
+    // Reset
+    isPulling = false;
+    pullDistance = 0;
+  });
+  
+  // Mouse events para desktop
+  let mouseStartY = 0;
+  let mouseDown = false;
+  
+  document.addEventListener('mousedown', (e) => {
+    if (window.scrollY === 0 && e.clientY < 50) {
+      mouseStartY = e.clientY;
+      mouseDown = true;
+    }
+  });
+  
+  document.addEventListener('mousemove', (e) => {
+    if (!mouseDown) return;
+    
+    const mouseCurrentY = e.clientY;
+    pullDistance = mouseCurrentY - mouseStartY;
+    
+    if (pullDistance > 0) {
+      const indicator = document.getElementById('pull-refresh-indicator');
+      const icon = indicator.querySelector('.pull-icon');
+      
+      if (pullDistance < 100) {
+        indicator.style.top = `${pullDistance - 60}px`;
+        icon.style.transform = `rotate(0deg)`;
+        icon.textContent = '↓';
+      } else {
+        indicator.style.top = '0px';
+        icon.style.transform = `rotate(180deg)`;
+        icon.textContent = '↑';
+      }
+    }
+  });
+  
+  document.addEventListener('mouseup', async (e) => {
+    if (!mouseDown) return;
+    
+    const indicator = document.getElementById('pull-refresh-indicator');
+    
+    if (pullDistance > 100) {
+      indicator.innerHTML = `
+        <div class="loading-spinner-small" style="border-top-color: white;"></div>
+        <span>Actualizando...</span>
+      `;
+      
+      await refreshProducts();
+      
+      setTimeout(() => {
+        indicator.style.top = '-60px';
+        setTimeout(() => {
+          indicator.innerHTML = `
+            <div class="pull-icon">↓</div>
+            <span>Suelta para actualizar</span>
+          `;
+        }, 300);
+      }, 500);
+    } else {
+      indicator.style.top = '-60px';
+    }
+    
+    mouseDown = false;
+    pullDistance = 0;
+  });
+}
+
+async function refreshProducts() {
+  // Mostrar skeleton durante refresh
+  showSkeletonLoader();
+  
+  // Reset infinite scroll
+  currentPage = 1;
+  hasMore = true;
+  
+  try {
+    const res = await fetch(`/api/products?page=1&limit=${productsPerPage}`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    
+    if (!res.ok) throw new Error('Error al actualizar');
+    
+    const data = await res.json();
+    
+    // Limpiar y mostrar nuevos productos
+    const cont = document.getElementById("productos");
+    cont.innerHTML = "";
+    
+    mostrarProductos(data.products);
+    loadMoreProducts(); // Cargar siguiente página automáticamente
+    
+    // Anunciar actualización
+    announceToScreenReader('Productos actualizados', 'polite');
+    
+  } catch (err) {
+    console.error('Error en pull-to-refresh:', err);
+    announceToScreenReader('Error al actualizar productos', 'assertive');
+  } finally {
+    hideSkeletonLoader();
+  }
+}
+// --- SKELETON SCREENS ---
+function showSkeletonLoader(count = 6) {
+  const cont = document.getElementById("productos");
+  cont.innerHTML = '';
+  
+  const skeletonContainer = document.createElement('div');
+  skeletonContainer.className = 'skeleton-container';
+  
+  for (let i = 0; i < count; i++) {
+    const skeletonCard = document.createElement('div');
+    skeletonCard.className = 'skeleton-card';
+    skeletonCard.innerHTML = `
+      <div class="skeleton-image"></div>
+      <div class="skeleton-title"></div>
+      <div class="skeleton-price"></div>
+      <div class="skeleton-button"></div>
+    `;
+    skeletonContainer.appendChild(skeletonCard);
+  }
+  
+  cont.appendChild(skeletonContainer);
+}
+
+function hideSkeletonLoader() {
+  const skeleton = document.querySelector('.skeleton-container');
+  if (skeleton) {
+    skeleton.style.opacity = '0';
+    setTimeout(() => {
+      if (skeleton.parentNode) {
+        skeleton.parentNode.removeChild(skeleton);
+      }
+    }, 300);
+  }
+}
   // --- Botones globales ---
-  document.getElementById("finalizar").addEventListener("click", () => {
+  const finalizarBtn = document.getElementById("finalizar");
+  const vaciarBtn = document.getElementById("vaciar");
+  const logoutBtn = document.getElementById("logout");
+  const toggleCarritoBtn = document.getElementById("toggle-carrito");
+
+  finalizarBtn.addEventListener("click", () => {
     if (carrito.length === 0) {
       alert("Tu carrito está vacío.");
+      announceToScreenReader("El carrito está vacío, no se puede finalizar la compra", "assertive");
       return;
     }
     alert("✅ Compra finalizada. Total: $" + total.toFixed(2));
+    announceToScreenReader(`Compra finalizada exitosamente. Total: $${total.toFixed(2)}`);
     vaciarCarrito();
   });
 
-  document.getElementById("vaciar").addEventListener("click", () => {
-    vaciarCarrito();
+  vaciarBtn.addEventListener("click", () => {
+    if (carrito.length === 0) {
+      announceToScreenReader("El carrito ya está vacío", "polite");
+      return;
+    }
+    if (confirm("¿Estás seguro de vaciar el carrito?")) {
+      vaciarCarrito();
+    }
   });
 
-  document.getElementById("logout").addEventListener("click", () => {
+  logoutBtn.addEventListener("click", () => {
     localStorage.removeItem("token");
-    window.location.href = "/index.html";
+    announceToScreenReader("Sesión cerrada, redirigiendo...");
+    setTimeout(() => {
+      window.location.href = "/index.html";
+    }, 500);
   });
+// --- OFFLINE TOAST NOTIFICATIONS ---
+class ToastManager {
+  constructor() {
+    this.toastContainer = null;
+    this.setupContainer();
+    this.setupConnectivityListeners();
+  }
+  
+  setupContainer() {
+    this.toastContainer = document.createElement('div');
+    this.toastContainer.id = 'toast-container';
+    this.toastContainer.style.cssText = `
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 10001;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 350px;
+    `;
+    document.body.appendChild(this.toastContainer);
+  }
+  
+  setupConnectivityListeners() {
+    // Verificar estado inicial
+    if (!navigator.onLine) {
+      this.showOfflineToast();
+    }
+    
+    // Escuchar cambios de conexión
+    window.addEventListener('online', () => {
+      this.showOnlineToast();
+    });
+    
+    window.addEventListener('offline', () => {
+      this.showOfflineToast();
+    });
+  }
+  
+  showOfflineToast() {
+    this.showToast({
+      message: '📶 Modo offline activado. Puedes seguir navegando.',
+      type: 'warning',
+      duration: 5000,
+      icon: '📶'
+    });
+    
+    // También anunciar a lectores de pantalla
+    if (window.announceToScreenReader) {
+      announceToScreenReader('Modo offline activado', 'assertive');
+    }
+  }
+  
+  showOnlineToast() {
+    this.showToast({
+      message: '✅ Conectado a internet',
+      type: 'success',
+      duration: 3000,
+      icon: '✅'
+    });
+    
+    if (window.announceToScreenReader) {
+      announceToScreenReader('Conectado a internet', 'polite');
+    }
+  }
+  
+  showToast(options) {
+    const {
+      message,
+      type = 'info',
+      duration = 4000,
+      icon = 'ℹ️',
+      action = null
+    } = options;
+    
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'polite');
+    
+    toast.innerHTML = `
+      <div class="toast-content">
+        <span class="toast-icon" aria-hidden="true">${icon}</span>
+        <div class="toast-message">
+          <p>${message}</p>
+        </div>
+        <button class="toast-close" aria-label="Cerrar notificación">
+          ×
+        </button>
+      </div>
+      ${action ? `
+        <div class="toast-action">
+          <button onclick="${action.handler}">${action.text}</button>
+        </div>
+      ` : ''}
+      <div class="toast-progress"></div>
+    `;
+    
+    // Estilos inline
+    toast.style.cssText = `
+      background: ${this.getToastColor(type)};
+      color: ${type === 'warning' ? '#000' : '#fff'};
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      animation: toastSlideIn 0.3s ease;
+      position: relative;
+      overflow: hidden;
+      max-width: 100%;
+    `;
+    
+    const progressBar = toast.querySelector('.toast-progress');
+    progressBar.style.cssText = `
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: rgba(255,255,255,0.7);
+      width: 100%;
+      transform: scaleX(1);
+      transform-origin: left;
+      transition: transform ${duration}ms linear;
+    `;
+    
+    // Agregar al contenedor
+    this.toastContainer.appendChild(toast);
+    
+    // Animación de entrada
+    setTimeout(() => {
+      toast.style.transform = 'translateX(0)';
+    }, 10);
+    
+    // Botón de cerrar
+    const closeBtn = toast.querySelector('.toast-close');
+    closeBtn.addEventListener('click', () => {
+      this.removeToast(toast);
+    });
+    
+    // Auto-remover después de la duración
+    const autoRemove = setTimeout(() => {
+      this.removeToast(toast);
+    }, duration);
+    
+    // Iniciar barra de progreso
+    setTimeout(() => {
+      progressBar.style.transform = 'scaleX(0)';
+    }, 10);
+    
+    // Pausar progreso al hover
+    toast.addEventListener('mouseenter', () => {
+      progressBar.style.transition = 'none';
+      clearTimeout(autoRemove);
+    });
+    
+    toast.addEventListener('mouseleave', () => {
+      progressBar.style.transition = `transform ${duration}ms linear`;
+      progressBar.style.transform = 'scaleX(0)';
+      setTimeout(() => this.removeToast(toast), duration);
+    });
+  }
+  
+  getToastColor(type) {
+    const colors = {
+      success: '#4CAF50',
+      error: '#F44336',
+      warning: '#FF9800',
+      info: '#2196F3',
+      offline: '#FF9800',
+      online: '#4CAF50'
+    };
+    return colors[type] || colors.info;
+  }
+  
+  removeToast(toast) {
+    toast.style.animation = 'toastSlideOut 0.3s ease';
+    setTimeout(() => {
+      if (toast.parentNode) {
+        toast.parentNode.removeChild(toast);
+      }
+    }, 300);
+  }
+  
+  // Función pública para mostrar toast personalizados
+  show(message, type = 'info', duration = 4000) {
+    this.showToast({ message, type, duration });
+  }
+}
+
+// Agrega estilos para las animaciones
+function addToastStyles() {
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes toastSlideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    
+    @keyframes toastSlideOut {
+      from {
+        transform: translateX(0);
+        opacity: 1;
+      }
+      to {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+    }
+    
+    .toast-content {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    
+    .toast-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    
+    .toast-message {
+      flex-grow: 1;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    
+    .toast-message p {
+      margin: 0;
+    }
+    
+    .toast-close {
+      background: none;
+      border: none;
+      color: inherit;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+    
+    .toast-close:hover {
+      opacity: 1;
+    }
+    
+    .toast-action {
+      margin-top: 12px;
+      text-align: right;
+    }
+    
+    .toast-action button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: inherit;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    
+    .toast-action button:hover {
+      background: rgba(255,255,255,0.3);
+    }
+    
+    /* Para alto contraste */
+    .high-contrast .toast {
+      border: 2px solid #000 !important;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+// Inicializar cuando el DOM esté listo
+document.addEventListener('DOMContentLoaded', () => {
+  addToastStyles();
+  window.toastManager = new ToastManager();
+});
+
+// Función global para mostrar toast offline
+function showOfflineToast() {
+  if (window.toastManager) {
+    window.toastManager.showOfflineToast();
+  } else {
+    // Fallback simple
+    const fallbackToast = document.createElement('div');
+    fallbackToast.textContent = 'Modo offline activado';
+    fallbackToast.style.cssText = `
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #FF9800;
+      color: #000;
+      padding: 12px 20px;
+      border-radius: 8px;
+      z-index: 10001;
+      animation: toastSlideIn 0.3s ease;
+    `;
+    document.body.appendChild(fallbackToast);
+    
+    setTimeout(() => {
+      if (fallbackToast.parentNode) {
+        fallbackToast.parentNode.removeChild(fallbackToast);
+      }
+    }, 5000);
+  }
+}
+  // --- Configurar toggle del carrito ---
+function setupCarritoToggle() {
+  const toggleBtn = document.getElementById('toggle-carrito');
+  const carritoElement = document.getElementById('carrito');
+  const carritoContent = document.getElementById('carrito-content');
+  
+  if (!toggleBtn || !carritoElement || !carritoContent) {
+    console.error('No se encontraron elementos del carrito');
+    return;
+  }
+  
+  // Estado inicial
+  let isMinimized = false;
+  
+  // Función para actualizar el estado
+  function updateCarritoState() {
+    if (isMinimized) {
+      // Minimizar
+      carritoContent.style.display = 'none';
+      toggleBtn.textContent = '+';
+      toggleBtn.setAttribute('aria-label', 'Expandir carrito');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      carritoElement.classList.add('carrito-minimizado');
+      announceToScreenReader('Carrito minimizado');
+    } else {
+      // Expandir
+      carritoContent.style.display = 'block';
+      toggleBtn.textContent = '−';
+      toggleBtn.setAttribute('aria-label', 'Minimizar carrito');
+      toggleBtn.setAttribute('aria-expanded', 'true');
+      carritoElement.classList.remove('carrito-minimizado');
+      announceToScreenReader('Carrito expandido');
+    }
+  }
+  
+  // Evento click
+  toggleBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    isMinimized = !isMinimized;
+    updateCarritoState();
+  });
+  
+  // También manejar con teclado (Enter/Space)
+  toggleBtn.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      isMinimized = !isMinimized;
+      updateCarritoState();
+    }
+  });
+  
+  // Atajo de teclado: Alt + T para toggle carrito
+  document.addEventListener('keydown', function(e) {
+    if (e.altKey && e.key.toLowerCase() === 't') {
+      e.preventDefault();
+      isMinimized = !isMinimized;
+      updateCarritoState();
+    }
+  });
+  
+  // Inicializar estado
+  updateCarritoState();
+}
+
+  // --- Navegación por teclado global ---
+  document.addEventListener("keydown", (e) => {
+    // Escape para cerrar/regresar
+    if (e.key === "Escape") {
+      // Si hay un modal abierto, cerrarlo
+      const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (modals.length > 0) {
+        modals.forEach(modal => {
+          modal.style.display = "none";
+          modal.setAttribute("aria-hidden", "true");
+        });
+        announceToScreenReader("Modal cerrado");
+      }
+    }
+    
+    // Atajos con Alt
+    if (e.altKey) {
+      switch(e.key.toLowerCase()) {
+        case 'c':
+          e.preventDefault();
+          document.getElementById('toggle-contrast')?.click();
+          break;
+        case '+':
+        case '=':
+          e.preventDefault();
+          document.getElementById('increase-font')?.click();
+          break;
+        case '-':
+          e.preventDefault();
+          document.getElementById('decrease-font')?.click();
+          break;
+        case '0':
+          e.preventDefault();
+          document.getElementById('reset-font')?.click();
+          break;
+        case 'f':
+          e.preventDefault();
+          finalizarBtn?.click();
+          break;
+        case 'v':
+          e.preventDefault();
+          vaciarBtn?.click();
+          break;
+        case 'l':
+          e.preventDefault();
+          logoutBtn?.click();
+          break;
+        case 'h':
+          e.preventDefault();
+          document.querySelector('h1')?.focus();
+          break;
+      }
+    }
+  });
+
+  // Mejorar navegación por teclado en productos
+  document.addEventListener("keydown", (e) => {
+    const focused = document.activeElement;
+    
+    // Navegación con flechas en grid de productos
+    if (focused.classList?.contains('card') || focused.closest?.('.card')) {
+      const card = focused.classList?.contains('card') ? focused : focused.closest('.card');
+      const cards = Array.from(document.querySelectorAll('.card'));
+      const currentIndex = cards.indexOf(card);
+      
+      if (currentIndex !== -1) {
+        let nextIndex = currentIndex;
+        
+        switch (e.key) {
+          case 'ArrowRight':
+            nextIndex = Math.min(currentIndex + 1, cards.length - 1);
+            break;
+          case 'ArrowLeft':
+            nextIndex = Math.max(currentIndex - 1, 0);
+            break;
+          case 'ArrowDown':
+            nextIndex = Math.min(currentIndex + 3, cards.length - 1);
+            break;
+          case 'ArrowUp':
+            nextIndex = Math.max(currentIndex - 3, 0);
+            break;
+          case 'Home':
+            nextIndex = 0;
+            break;
+          case 'End':
+            nextIndex = cards.length - 1;
+            break;
+        }
+        
+        if (nextIndex !== currentIndex) {
+          e.preventDefault();
+          cards[nextIndex].focus();
+        }
+      }
+    }
+  });
+
+  // Indicar navegación por teclado
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      document.body.classList.add('keyboard-navigation');
+    }
+  });
+  
+  document.addEventListener('mousedown', () => {
+    document.body.classList.remove('keyboard-navigation');
+  });
+// Función para anunciar a lectores de pantalla
+function announceToScreenReader(message, priority = "polite") {
+  const announcement = document.createElement('div');
+  announcement.setAttribute('aria-live', priority);
+  announcement.setAttribute('aria-atomic', 'true');
+  announcement.style.cssText = 'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;';
+  announcement.textContent = message;
+  
+  document.body.appendChild(announcement);
+  
+  setTimeout(() => {
+    if (announcement.parentNode) {
+      announcement.parentNode.removeChild(announcement);
+    }
+  }, 1000);
+}
 
   // --- Cargar productos al iniciar ---
-  document.addEventListener('DOMContentLoaded', cargarProductos);
+  document.addEventListener('DOMContentLoaded', function() {
+  // Configurar toggle del carrito
+  setupCarritoToggle();
+   // Inicializar toast manager si no se ha hecho
+  if (!window.toastManager && typeof ToastManager === 'function') {
+    addToastStyles();
+    window.toastManager = new ToastManager();
+  }
+  setupPullToRefresh();
+  // Cargar productos
+  cargarProductos();
+   if (!navigator.onLine) {
+    setTimeout(() => {
+      showOfflineToast();
+    }, 1000);
+  }
+});
   
   </script>
 </body>

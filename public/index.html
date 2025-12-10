@@ -11,19 +11,42 @@
 
 </head>
 <script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js")
-        .then(reg => {
-          console.log("Service Worker registrado correctamente:", reg.scope);
-        })
-        .catch(err => {
-          console.error("Error al registrar el Service Worker:", err);
-        });
+  // En tu archivo HTML principal (index.html o carrito.html)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    console.log('📱 Registrando Service Worker optimizado...');
+    
+    navigator.serviceWorker.register('/sw.js', {
+      scope: '/'
+    })
+    .then(function(registration) {
+      console.log('✅ Service Worker registrado con éxito:', registration);
+      
+      // Verificar actualizaciones periódicamente
+      setInterval(() => {
+        registration.update();
+      }, 60 * 60 * 1000); // Cada hora
+      
+      // Monitorear el estado del Service Worker
+      if (registration.installing) {
+        console.log('Service Worker installing');
+      } else if (registration.waiting) {
+        console.log('Service Worker installed');
+      } else if (registration.active) {
+        console.log('Service Worker active');
+      }
+    })
+    .catch(function(error) {
+      console.error('❌ Error registrando Service Worker:', error);
     });
-  } else {
-    console.log("Este navegador no soporta Service Workers");
-  }
+    
+    // Escuchar cambios en el Service Worker
+    /*navigator.serviceWorker.addEventListener('controllerchange', () => {
+      console.log('🔄 Controller changed, recargando página...');
+      window.location.reload();
+    });*/
+  });
+}
 </script>
 
 <body>

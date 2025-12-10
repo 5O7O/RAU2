@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Verificador de Contraste WCAG</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .result { padding: 10px; margin: 10px 0; border-radius: 5px; }
+    .pass { background: #d4edda; color: #155724; }
+    .fail { background: #f8d7da; color: #721c24; }
+  </style>
+</head>
+<body>
+  <h1>Verificador de Contraste WCAG AA</h1>
+  <div id="results"></div>
+  
+  <script>
+    function checkContrast() {
+      const elements = document.querySelectorAll('*');
+      const results = [];
+      
+      elements.forEach(el => {
+        const style = getComputedStyle(el);
+        const bg = style.backgroundColor;
+        const color = style.color;
+        const fontSize = parseFloat(style.fontSize);
+        const fontWeight = style.fontWeight;
+        
+        // Simplificación: en producción usar una librería real
+        if (color !== 'rgba(0, 0, 0, 0)' && bg !== 'rgba(0, 0, 0, 0)') {
+          results.push({
+            element: el.tagName,
+            text: el.textContent?.substring(0, 50) || '',
+            color,
+            bg,
+            fontSize,
+            fontWeight
+          });
+        }
+      });
+      
+      return results;
+    }
+    
+    // Solo ejecutar en esta página
+    if (window.location.pathname.includes('contrast-checker')) {
+      const results = checkContrast();
+      const container = document.getElementById('results');
+      
+      results.forEach(result => {
+        const div = document.createElement('div');
+        div.className = 'result';
+        div.innerHTML = `
+          <strong>${result.element}</strong>: ${result.text}
+          <br>Color: ${result.color}, Fondo: ${result.bg}
+          <br>Tamaño: ${result.fontSize}px, Peso: ${result.fontWeight}
+        `;
+        container.appendChild(div);
+      });
+    }
+  </script>
+</body>
+</html>

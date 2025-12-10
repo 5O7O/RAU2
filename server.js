@@ -44,6 +44,16 @@ const products = [
   { id: 8, name: "Cámara Digital", price: 3499, image: "/images/camara.jpg", stock: 2 },
   { id: 9, name: "Impresora Multifuncional", price: 1299, image: "/images/impresora.jpg", stock: 6 },
   { id: 10, name: "Disco Duro Externo", price: 799, image: "/images/disco_duro.jpg", stock: 10 },
+  { id: 11, name: "Teclado Mecánico", price: 899, image: "/images/teclado.jpg", stock: 5 },
+  { id: 12, name: "Mouse Inalámbrico", price: 399, image: "/images/mouse.jpg", stock: 10 },
+  { id: 13, name: 'Monitor 24"', price: 2799, image: "/images/monitor.jpg", stock: 2 },
+  { id: 14, name: "Auriculares Gaming", price: 699, image: "/images/auriculares.jpg", stock: 8 },
+  { id: 15, name: "Laptop Gamer", price: 15999, image: "/images/laptop.jpg", stock: 1 },
+  { id: 16, name: "Smartphone 5G", price: 8999, image: "/images/smartphone.jpg", stock: 4 },
+  { id: 17, name: 'Tablet 10"', price: 4999, image: "/images/tablet.jpg", stock: 3 },
+  { id: 18, name: "Cámara Digital", price: 3499, image: "/images/camara.jpg", stock: 2 },
+  { id: 19, name: "Impresora Multifuncional", price: 1299, image: "/images/impresora.jpg", stock: 6 },
+  { id: 20, name: "Disco Duro Externo", price: 799, image: "/images/disco_duro.jpg", stock: 10 },
 ];
 
 // --- Carritos en memoria ---
@@ -146,10 +156,35 @@ app.post("/register", (req, res) => {
 });
 
 // --- Rutas protegidas ---
-app.get("/api/products", autenticarToken, (req, res) => {
+/*app.get("/api/products", autenticarToken, (req, res) => {
   res.json(products);
+});*/
+app.get("/api/products", autenticarToken, (req, res) => {
+  // Obtener parámetros de paginación
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 6;
+  const startIndex = (page - 1) * limit;
+  const endIndex = page * limit;
+  
+  // Resultados paginados
+  const paginatedProducts = products.slice(startIndex, endIndex);
+  
+  // Datos de paginación
+  const totalProducts = products.length;
+  const totalPages = Math.ceil(totalProducts / limit);
+  const hasMore = endIndex < totalProducts;
+  
+  res.json({
+    products: paginatedProducts,
+    pagination: {
+      currentPage: page,
+      totalPages: totalPages,
+      totalProducts: totalProducts,
+      hasMore: hasMore,
+      limit: limit
+    }
+  });
 });
-
 // --- Endpoints del carrito ---
 app.get("/api/carrito", autenticarToken, (req, res) => {
   const email = req.user.email;
